@@ -1,24 +1,30 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NAFLD 临床风险预测计算器 (ALT + BMI)</title>
+    <title>Pediatric NAFLD Risk Prediction Model (Ages 8-18)</title>
+    <!-- Import SheetJS for Excel processing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <style>
         :root {
-            --primary-color: #0ea5e9; /* 医疗蓝 */
+            --primary-color: #0ea5e9; /* Medical Blue */
             --primary-dark: #0284c7;
+            --primary-light: #e0f2fe;
             --success-color: #22c55e;
             --warning-color: #f59e0b;
             --danger-color: #ef4444;
             --bg-color: #f0f9ff;
             --card-bg: #ffffff;
+            --text-main: #334155;
+            --text-light: #64748b;
+            --border-color: #e2e8f0;
         }
 
         body {
             font-family: 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
             background-color: var(--bg-color);
-            color: #334155;
+            color: var(--text-main);
             display: flex;
             justify-content: center;
             align-items: center;
@@ -30,26 +36,85 @@
         .container {
             background-color: var(--card-bg);
             width: 100%;
-            max-width: 500px;
-            padding: 30px;
+            max-width: 550px;
+            padding: 0; 
             border-radius: 16px;
             box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
+            padding: 25px 20px;
+            text-align: center;
+            color: white;
         }
 
         h1 {
-            color: #0f172a;
-            font-size: 1.5rem;
-            text-align: center;
-            margin-bottom: 5px;
+            font-size: 1.4rem;
+            margin: 0 0 5px 0;
+            font-weight: 700;
+            line-height: 1.3;
         }
 
         .subtitle {
-            text-align: center;
-            color: #64748b;
             font-size: 0.9rem;
-            margin-bottom: 25px;
+            opacity: 0.9;
+            font-weight: 300;
         }
 
+        /* Tabs */
+        .tabs {
+            display: flex;
+            background-color: #f1f5f9;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            background: none;
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: var(--text-light);
+            cursor: pointer;
+            transition: all 0.2s;
+            border-bottom: 3px solid transparent;
+        }
+
+        .tab-btn:hover {
+            color: var(--primary-color);
+            background-color: #e2e8f0;
+        }
+
+        .tab-btn.active {
+            color: var(--primary-color);
+            border-bottom-color: var(--primary-color);
+            background-color: white;
+        }
+
+        /* Content Area */
+        .content-area {
+            padding: 30px;
+        }
+
+        .mode-section {
+            display: none;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        .mode-section.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Inputs */
         .input-group {
             margin-bottom: 20px;
         }
@@ -58,16 +123,17 @@
             display: block;
             margin-bottom: 8px;
             font-weight: 600;
-            color: #475569;
+            color: var(--text-main);
+            font-size: 0.95rem;
         }
 
         input[type="number"] {
             width: 100%;
             padding: 12px;
-            border: 2px solid #e2e8f0;
+            border: 2px solid var(--border-color);
             border-radius: 8px;
             font-size: 1rem;
-            box-sizing: border-box; /* 关键：防止padding撑大宽度 */
+            box-sizing: border-box;
             transition: border-color 0.2s;
         }
 
@@ -79,7 +145,7 @@
         .unit {
             position: absolute;
             right: 15px;
-            top: 42px; /* 根据label高度调整 */
+            top: 42px;
             color: #94a3b8;
             font-size: 0.85rem;
         }
@@ -88,67 +154,40 @@
             position: relative;
         }
 
-        /* BMI 计算辅助区 */
-        .bmi-helper-toggle {
-            font-size: 0.85rem;
-            color: var(--primary-color);
-            cursor: pointer;
-            text-decoration: underline;
-            margin-top: -15px;
-            margin-bottom: 15px;
-            display: inline-block;
-        }
-
-        .bmi-calculator {
-            background-color: #f8fafc;
-            padding: 15px;
-            border-radius: 8px;
-            margin-bottom: 20px;
-            border: 1px dashed #cbd5e1;
-            display: none; /* 默认隐藏 */
-        }
-
-        .bmi-calculator.show {
-            display: block;
-        }
-
-        .grid-2 {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 15px;
-        }
-
-        button.calculate-btn {
+        /* Buttons */
+        .action-btn {
             width: 100%;
             background-color: var(--primary-color);
             color: white;
             padding: 14px;
             border: none;
             border-radius: 8px;
-            font-size: 1.1rem;
+            font-size: 1.05rem;
             font-weight: 600;
             cursor: pointer;
             transition: background-color 0.2s;
-            margin-top: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
         }
 
-        button.calculate-btn:hover {
+        .action-btn:hover {
             background-color: var(--primary-dark);
         }
+        
+        .action-btn:disabled {
+            background-color: #94a3b8;
+            cursor: not-allowed;
+        }
 
-        /* 结果展示区 */
+        /* Results Area */
         #result-area {
             margin-top: 30px;
             padding-top: 20px;
-            border-top: 1px solid #e2e8f0;
-            display: none; /* 默认隐藏 */
+            border-top: 1px solid var(--border-color);
+            display: none;
             text-align: center;
-            animation: fadeIn 0.5s ease-out;
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
         }
 
         .risk-score {
@@ -159,10 +198,10 @@
         }
 
         .risk-label {
-            font-size: 1.2rem;
+            font-size: 1.1rem;
             font-weight: 600;
             margin: 10px 0;
-            padding: 5px 15px;
+            padding: 6px 16px;
             border-radius: 20px;
             display: inline-block;
         }
@@ -182,180 +221,451 @@
             width: 0%;
             transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
         }
-        
-        /* 刻度线 */
-        .risk-marker {
-            position: absolute;
-            top: 0;
-            bottom: 0;
-            width: 2px;
-            background-color: black;
-            z-index: 2;
+
+        /* Batch Upload */
+        .batch-uploader {
+            border: 2px dashed var(--border-color);
+            border-radius: 12px;
+            padding: 30px;
+            text-align: center;
+            margin-bottom: 20px;
+            transition: border-color 0.2s;
+            background-color: #f8fafc;
+            cursor: pointer;
         }
+
+        .batch-uploader:hover {
+            border-color: var(--primary-color);
+            background-color: var(--primary-light);
+        }
+
+        .batch-uploader input[type="file"] {
+            display: none;
+        }
+
+        .file-icon {
+            font-size: 2rem;
+            color: var(--primary-color);
+            margin-bottom: 10px;
+        }
+
+        .batch-status {
+            font-size: 0.9rem;
+            color: var(--text-light);
+            margin-bottom: 15px;
+            min-height: 20px;
+        }
+
+        .preview-box {
+            background: #f8fafc;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 20px;
+            font-size: 0.85rem;
+            color: var(--text-light);
+            max-height: 150px;
+            overflow-y: auto;
+            display: none;
+            text-align: left;
+        }
+
+        /* BMI Helper */
+        .bmi-helper-toggle {
+            font-size: 0.85rem;
+            color: var(--primary-color);
+            cursor: pointer;
+            text-decoration: underline;
+            margin-top: -15px;
+            margin-bottom: 15px;
+            display: inline-block;
+        }
+
+        .bmi-calculator {
+            background-color: #f8fafc;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px dashed #cbd5e1;
+            display: none;
+        }
+
+        .bmi-calculator.show { display: block; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
 
         .disclaimer {
             margin-top: 30px;
             font-size: 0.75rem;
             color: #94a3b8;
             text-align: center;
-            line-height: 1.5;
             border-top: 1px solid #f1f5f9;
             padding-top: 15px;
+            line-height: 1.5;
         }
+
+        .hidden { display: none !important; }
 
     </style>
 </head>
 <body>
 
 <div class="container">
-    <h1>NAFLD 风险预测模型</h1>
-    <div class="subtitle">基于 ALT + BMI 的临床列线图模型</div>
-
-    <!-- BMI 输入 -->
-    <div class="input-group">
-        <label for="bmi">BMI (身体质量指数)</label>
-        <div class="input-wrapper">
-            <input type="number" id="bmi" placeholder="例如: 24.5" step="0.1">
-            <span class="unit">kg/m²</span>
-        </div>
+    <div class="header">
+        <h1>Pediatric NAFLD Risk Prediction Model<br>(Ages 8-18)</h1>
+        <div class="subtitle">Based on ALT + BMI Clinical Nomogram</div>
     </div>
 
-    <!-- BMI 辅助计算器开关 -->
-    <div class="bmi-helper-toggle" onclick="toggleBmiHelper()">不知道 BMI? 点击计算</div>
-
-    <!-- BMI 辅助计算器 -->
-    <div class="bmi-calculator" id="bmiHelper">
-        <div class="grid-2">
-            <div class="input-group" style="margin-bottom: 10px;">
-                <label style="font-size: 0.9rem;">体重 (kg)</label>
-                <input type="number" id="weight" placeholder="kg" oninput="autoCalculateBMI()">
-            </div>
-            <div class="input-group" style="margin-bottom: 10px;">
-                <label style="font-size: 0.9rem;">身高 (cm)</label>
-                <input type="number" id="height" placeholder="cm" oninput="autoCalculateBMI()">
-            </div>
-        </div>
+    <!-- Tabs -->
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('single')">Single Calculator</button>
+        <button class="tab-btn" onclick="switchTab('batch')">Batch Processing (Excel)</button>
     </div>
 
-    <!-- ALT 输入 -->
-    <div class="input-group">
-        <label for="alt">ALT (丙氨酸氨基转移酶)</label>
-        <div class="input-wrapper">
-            <input type="number" id="alt" placeholder="例如: 35" step="1">
-            <span class="unit">U/L</span>
-        </div>
-    </div>
-
-    <button class="calculate-btn" onclick="predictNAFLD()">计算患病概率</button>
-
-    <!-- 结果展示 -->
-    <div id="result-area">
-        <div style="font-size: 0.9rem; color: #64748b; margin-bottom: 5px;">预测患病概率</div>
-        <div class="risk-score" id="prob-text">0%</div>
-        <div id="risk-badge" class="risk-label">低风险</div>
-
-        <div class="risk-bar-container">
-            <div class="risk-bar-fill" id="risk-bar"></div>
-            <!-- 可以添加一个标记线，例如 50% 处 -->
-            <div class="risk-marker" style="left: 50%; height: 100%; opacity: 0.3;" title="50% 分界线"></div>
-        </div>
+    <div class="content-area">
         
-        <div style="font-size: 0.85rem; color: #64748b;">
-            该结果基于内部数据集及 NHANES 外部验证数据。<br>
-            AUC ≈ 0.81 | 校准度良好
-        </div>
-    </div>
+        <!-- =================== Single Mode =================== -->
+        <div id="mode-single" class="mode-section active">
+            <!-- BMI Input -->
+            <div class="input-group">
+                <label for="bmi">BMI (Body Mass Index)</label>
+                <div class="input-wrapper">
+                    <input type="number" id="bmi" placeholder="e.g., 24.5" step="0.1">
+                    <span class="unit">kg/m²</span>
+                </div>
+            </div>
 
-    <div class="disclaimer">
-        <strong>免责声明：</strong><br>
-        本工具仅供医学科研及辅助参考，不可作为单一诊断依据。<br>
-        高风险结果建议结合临床进行肝脏超声或病理检查。
+            <!-- BMI Helper Toggle -->
+            <div class="bmi-helper-toggle" onclick="toggleBmiHelper()">Don't know BMI? Calculate here</div>
+
+            <!-- BMI Helper -->
+            <div class="bmi-calculator" id="bmiHelper">
+                <div class="grid-2">
+                    <div class="input-group" style="margin-bottom: 10px;">
+                        <label style="font-size: 0.9rem;">Weight (kg)</label>
+                        <input type="number" id="weight" placeholder="kg" oninput="autoCalculateBMI()">
+                    </div>
+                    <div class="input-group" style="margin-bottom: 10px;">
+                        <label style="font-size: 0.9rem;">Height (cm)</label>
+                        <input type="number" id="height" placeholder="cm" oninput="autoCalculateBMI()">
+                    </div>
+                </div>
+            </div>
+
+            <!-- ALT Input -->
+            <div class="input-group">
+                <label for="alt">ALT (Alanine Aminotransferase)</label>
+                <div class="input-wrapper">
+                    <input type="number" id="alt" placeholder="e.g., 35" step="1">
+                    <span class="unit">U/L</span>
+                </div>
+            </div>
+
+            <button class="action-btn" onclick="predictSingle()">Calculate Probability</button>
+
+            <!-- Results -->
+            <div id="result-area">
+                <div style="font-size: 0.9rem; color: #64748b; margin-bottom: 5px;">Predicted Probability</div>
+                <div class="risk-score" id="prob-text">0%</div>
+                <div id="risk-badge" class="risk-label">Low Risk</div>
+
+                <div class="risk-bar-container">
+                    <div class="risk-bar-fill" id="risk-bar"></div>
+                    <div style="position: absolute; left: 50%; top:0; bottom:0; width: 1px; background: #000; opacity: 0.2;" title="50% Marker"></div>
+                </div>
+                
+                <div style="font-size: 0.85rem; color: #64748b; text-align: left; background: #f8fafc; padding: 10px; border-radius: 6px;">
+                   <strong>Suggestion: </strong><span id="advice-text">--</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- =================== Batch Mode =================== -->
+        <div id="mode-batch" class="mode-section">
+            <div style="margin-bottom: 20px; font-size: 0.9rem; color: var(--text-main);">
+                <p><strong>Instructions:</strong> Please upload an Excel (.xlsx) or CSV file.</p>
+                <p style="color: var(--text-light); font-size: 0.85rem;">
+                    ⚠️ The file must contain a header row with <strong>BMI</strong> and <strong>ALT</strong> columns (case-insensitive).
+                </p>
+            </div>
+
+            <!-- File Upload -->
+            <label class="batch-uploader">
+                <div class="file-icon">📁</div>
+                <div id="upload-text">Click to Select File or Drag Here</div>
+                <input type="file" id="fileInput" accept=".xlsx, .xls, .csv" onchange="handleFileUpload(event)">
+            </label>
+
+            <!-- Status & Preview -->
+            <div id="batch-status" class="batch-status">Waiting for upload...</div>
+            
+            <div id="preview-box" class="preview-box">
+                <!-- Preview content generated here -->
+            </div>
+
+            <button id="download-btn" class="action-btn hidden" onclick="downloadResults()">
+                📥 Download Results
+            </button>
+        </div>
+
+        <div class="disclaimer">
+            <strong>Disclaimer:</strong><br>
+            This tool is intended for medical research and reference purposes only. It should not be used as the sole basis for clinical diagnosis. Clinical validation (e.g., liver ultrasound or biopsy) is recommended for high-risk results.
+        </div>
     </div>
 </div>
 
 <script>
     // =========================================================================
-    // ⚙️ 模型系数配置区 (请在此处填入您 R 语言模型得出的系数)
+    // ⚙️ Core Model Configuration
     // =========================================================================
-    // 提示：在 R 中运行 coef(fit.lrm.final) 获取以下数值
-    
-    // 下面是示例数值 (基于您提供的OR值估算)，请务必替换为您的真实值！！！
-    const INTERCEPT = -4.5216739;  // 截距 (Intercept)
-    const COEF_ALT  = 0.04265521;  // ALT 的系数
-    const COEF_BMI  = 0.13672773;  // BMI 的系数
+    const MODEL_CONFIG = {
+        INTERCEPT: -4.5216739, 
+        COEF_ALT: 0.04265521,  
+        COEF_BMI: 0.13672773   
+    };
+
+    // Risk Thresholds
+    const RISK_THRESHOLDS = {
+        LOW: 0.3,   // < 30%
+        HIGH: 0.7   // > 70%
+    };
+
     // =========================================================================
-
-    function predictNAFLD() {
-        // 1. 获取输入
-        const bmi = parseFloat(document.getElementById('bmi').value);
-        const alt = parseFloat(document.getElementById('alt').value);
-
-        // 验证输入
-        if (isNaN(bmi) || isNaN(alt)) {
-            alert("请输入有效的 BMI 和 ALT 数值");
-            return;
+    // 🧮 Algorithm (Logic Only)
+    // =========================================================================
+    function calculateRisk(bmi, alt) {
+        if (bmi === null || alt === null || isNaN(bmi) || isNaN(alt) || bmi === "" || alt === "") {
+            return { error: true, msg: "Missing Data" };
         }
 
-        // 2. 逻辑回归公式计算
-        // Logit (LP) = Intercept + (Beta_ALT * ALT) + (Beta_BMI * BMI)
-        const logit = INTERCEPT + (COEF_ALT * alt) + (COEF_BMI * bmi);
+        bmi = parseFloat(bmi);
+        alt = parseFloat(alt);
 
-        // 概率 P = 1 / (1 + exp(-Logit))
+        // Logistic Regression
+        const logit = MODEL_CONFIG.INTERCEPT + (MODEL_CONFIG.COEF_ALT * alt) + (MODEL_CONFIG.COEF_BMI * bmi);
         const probability = 1 / (1 + Math.exp(-logit));
-        const probPercent = (probability * 100).toFixed(1);
-
-        // 3. 更新 UI
-        const resultArea = document.getElementById('result-area');
-        const probText = document.getElementById('prob-text');
-        const riskBar = document.getElementById('risk-bar');
-        const riskBadge = document.getElementById('risk-badge');
-
-        resultArea.style.display = 'block';
-        probText.innerText = probPercent + "%";
         
-        // 动画效果
-        setTimeout(() => {
-            riskBar.style.width = probPercent + "%";
-        }, 100);
-
-        // 4. 设置风险等级样式 (颜色阈值可根据您的 DCA 结果调整)
-        // 这里暂时设定：<30% 低风险, 30-70% 中风险, >70% 高风险
-        riskBadge.className = "risk-label"; // 重置类
-        if (probability < 0.3) {
-            riskBadge.style.backgroundColor = "#dcfce7";
-            riskBadge.style.color = "#166534";
-            riskBadge.innerText = "低风险";
-            probText.style.color = "#22c55e";
-        } else if (probability < 0.7) {
-            riskBadge.style.backgroundColor = "#fef3c7";
-            riskBadge.style.color = "#92400e";
-            riskBadge.innerText = "中等风险";
-            probText.style.color = "#f59e0b";
+        let riskLevel = "";
+        let riskColor = "";
+        
+        if (probability < RISK_THRESHOLDS.LOW) {
+            riskLevel = "Low Risk";
+            riskColor = "low";
+        } else if (probability < RISK_THRESHOLDS.HIGH) {
+            riskLevel = "Medium Risk";
+            riskColor = "medium";
         } else {
-            riskBadge.style.backgroundColor = "#fee2e2";
-            riskBadge.style.color = "#991b1b";
-            riskBadge.innerText = "高风险";
-            probText.style.color = "#ef4444";
+            riskLevel = "High Risk";
+            riskColor = "high";
+        }
+
+        return {
+            probValue: probability,
+            probPercent: (probability * 100).toFixed(1) + "%",
+            riskLevel: riskLevel,
+            riskColor: riskColor,
+            error: false
+        };
+    }
+
+    // =========================================================================
+    // 🖥️ UI Interaction
+    // =========================================================================
+    
+    // Switch Tabs
+    function switchTab(mode) {
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        document.querySelectorAll('.mode-section').forEach(div => div.classList.remove('active'));
+        
+        if (mode === 'single') {
+            document.querySelector('.tab-btn:nth-child(1)').classList.add('active');
+            document.getElementById('mode-single').classList.add('active');
+        } else {
+            document.querySelector('.tab-btn:nth-child(2)').classList.add('active');
+            document.getElementById('mode-batch').classList.add('active');
         }
     }
 
-    // BMI 辅助计算器逻辑
+    // Toggle BMI Helper
     function toggleBmiHelper() {
-        const helper = document.getElementById('bmiHelper');
-        helper.classList.toggle('show');
+        document.getElementById('bmiHelper').classList.toggle('show');
     }
 
+    // Auto Calculate BMI
     function autoCalculateBMI() {
         const h = parseFloat(document.getElementById('height').value);
         const w = parseFloat(document.getElementById('weight').value);
-        
         if (h > 0 && w > 0) {
-            // 身高转米
             const h_m = h / 100;
             const bmiVal = w / (h_m * h_m);
             document.getElementById('bmi').value = bmiVal.toFixed(1);
         }
     }
+
+    // =========================================================================
+    // 👤 Single Mode Logic
+    // =========================================================================
+    function predictSingle() {
+        const bmiInput = document.getElementById('bmi').value;
+        const altInput = document.getElementById('alt').value;
+
+        if (!bmiInput || !altInput) {
+            alert("Please enter valid BMI and ALT values.");
+            return;
+        }
+
+        const result = calculateRisk(bmiInput, altInput);
+
+        // Update UI
+        const resultArea = document.getElementById('result-area');
+        const probText = document.getElementById('prob-text');
+        const riskBar = document.getElementById('risk-bar');
+        const riskBadge = document.getElementById('risk-badge');
+        const adviceText = document.getElementById('advice-text');
+
+        resultArea.style.display = 'block';
+        probText.innerText = result.probPercent;
+        riskBadge.innerText = result.riskLevel;
+        riskBadge.className = "risk-label"; 
+
+        // Animation
+        setTimeout(() => {
+            riskBar.style.width = result.probPercent;
+        }, 50);
+
+        // Styling and Advice
+        if (result.riskColor === 'low') {
+            riskBadge.style.backgroundColor = "#dcfce7";
+            riskBadge.style.color = "#166534";
+            probText.style.color = "#22c55e";
+            adviceText.innerText = "Maintain a healthy lifestyle and schedule regular check-ups.";
+        } else if (result.riskColor === 'medium') {
+            riskBadge.style.backgroundColor = "#fef3c7";
+            riskBadge.style.color = "#92400e";
+            probText.style.color = "#f59e0b";
+            adviceText.innerText = "Monitor diet and exercise. Attention to liver health is recommended.";
+        } else {
+            riskBadge.style.backgroundColor = "#fee2e2";
+            riskBadge.style.color = "#991b1b";
+            probText.style.color = "#ef4444";
+            adviceText.innerText = "High risk detected. Further examination by a specialist is strongly recommended.";
+        }
+    }
+
+    // =========================================================================
+    // 📂 Batch Mode Logic (Excel)
+    // =========================================================================
+    let processedWorkbook = null;
+    let processedData = [];
+
+    function handleFileUpload(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        document.getElementById('upload-text').innerText = file.name;
+        document.getElementById('batch-status').innerText = "Reading file...";
+        document.getElementById('batch-status').style.color = "var(--primary-color)";
+        
+        const reader = new FileReader();
+
+        reader.onload = function(e) {
+            try {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, {type: 'array'});
+                
+                // Read first sheet
+                const firstSheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[firstSheetName];
+                
+                // Convert to JSON
+                const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+                if (jsonData.length === 0) {
+                    throw new Error("The file is empty or cannot be read.");
+                }
+
+                processBatchData(jsonData);
+
+            } catch (err) {
+                console.error(err);
+                document.getElementById('batch-status').innerText = "Error: " + err.message;
+                document.getElementById('batch-status').style.color = "var(--danger-color)";
+            }
+        };
+
+        reader.readAsArrayBuffer(file);
+    }
+
+    function processBatchData(data) {
+        let successCount = 0;
+        let failCount = 0;
+        
+        // Find columns (case-insensitive)
+        const keys = Object.keys(data[0]);
+        const bmiKey = keys.find(k => k.toUpperCase().trim() === 'BMI');
+        const altKey = keys.find(k => k.toUpperCase().trim() === 'ALT');
+
+        if (!bmiKey || !altKey) {
+            document.getElementById('batch-status').innerHTML = 
+                `❌ Columns missing. Ensure headers include <b>BMI</b> and <b>ALT</b>.`;
+            document.getElementById('batch-status').style.color = "var(--danger-color)";
+            return;
+        }
+
+        // Process rows
+        const newJsonData = data.map(row => {
+            const bmiVal = row[bmiKey];
+            const altVal = row[altKey];
+            const calc = calculateRisk(bmiVal, altVal);
+
+            if (calc.error) {
+                failCount++;
+                return { 
+                    ...row, 
+                    "Predicted_Prob": "Invalid Data", 
+                    "Risk_Level": "N/A" 
+                };
+            } else {
+                successCount++;
+                return { 
+                    ...row, 
+                    "Predicted_Prob": calc.probPercent, 
+                    "Risk_Level": calc.riskLevel 
+                };
+            }
+        });
+
+        processedData = newJsonData;
+
+        // Update Status
+        document.getElementById('batch-status').innerHTML = 
+            `✅ Processing Complete! Success: ${successCount}, Failed: ${failCount}`;
+        document.getElementById('batch-status').style.color = "var(--success-color)";
+        
+        // Show Preview (First 5)
+        const previewBox = document.getElementById('preview-box');
+        previewBox.style.display = 'block';
+        previewBox.innerHTML = `<strong>Result Preview (First 5):</strong><br>` + 
+            newJsonData.slice(0, 5).map(item => 
+                `BMI: ${item[bmiKey]}, ALT: ${item[altKey]} ➡ ${item["Risk_Level"]} (${item["Predicted_Prob"]})`
+            ).join('<br>');
+
+        // Show Download Button
+        document.getElementById('download-btn').classList.remove('hidden');
+    }
+
+    function downloadResults() {
+        if (!processedData || processedData.length === 0) return;
+
+        // Create new Workbook
+        const newWs = XLSX.utils.json_to_sheet(processedData);
+        const newWb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(newWb, newWs, "Prediction_Results");
+
+        // Export file
+        XLSX.writeFile(newWb, "NAFLD_Prediction_Results.xlsx");
+    }
+
 </script>
 
 </body>
