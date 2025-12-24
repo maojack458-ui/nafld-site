@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NAFLD 临床风险预测计算器 (ALT + BMI)</title>
+    <style>
+        :root {
+            --primary-color: #0ea5e9; /* 医疗蓝 */
+            --primary-dark: #0284c7;
+            --success-color: #22c55e;
+            --warning-color: #f59e0b;
+            --danger-color: #ef4444;
+            --bg-color: #f0f9ff;
+            --card-bg: #ffffff;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: #334155;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            background-color: var(--card-bg);
+            width: 100%;
+            max-width: 500px;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            color: #0f172a;
+            font-size: 1.5rem;
+            text-align: center;
+            margin-bottom: 5px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #64748b;
+            font-size: 0.9rem;
+            margin-bottom: 25px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #475569;
+        }
+
+        input[type="number"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 1rem;
+            box-sizing: border-box; /* 关键：防止padding撑大宽度 */
+            transition: border-color 0.2s;
+        }
+
+        input[type="number"]:focus {
+            outline: none;
+            border-color: var(--primary-color);
+        }
+
+        .unit {
+            position: absolute;
+            right: 15px;
+            top: 42px; /* 根据label高度调整 */
+            color: #94a3b8;
+            font-size: 0.85rem;
+        }
+        
+        .input-wrapper {
+            position: relative;
+        }
+
+        /* BMI 计算辅助区 */
+        .bmi-helper-toggle {
+            font-size: 0.85rem;
+            color: var(--primary-color);
+            cursor: pointer;
+            text-decoration: underline;
+            margin-top: -15px;
+            margin-bottom: 15px;
+            display: inline-block;
+        }
+
+        .bmi-calculator {
+            background-color: #f8fafc;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px dashed #cbd5e1;
+            display: none; /* 默认隐藏 */
+        }
+
+        .bmi-calculator.show {
+            display: block;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        button.calculate-btn {
+            width: 100%;
+            background-color: var(--primary-color);
+            color: white;
+            padding: 14px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            margin-top: 10px;
+        }
+
+        button.calculate-btn:hover {
+            background-color: var(--primary-dark);
+        }
+
+        /* 结果展示区 */
+        #result-area {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #e2e8f0;
+            display: none; /* 默认隐藏 */
+            text-align: center;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .risk-score {
+            font-size: 3rem;
+            font-weight: 800;
+            color: var(--primary-color);
+            line-height: 1;
+        }
+
+        .risk-label {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin: 10px 0;
+            padding: 5px 15px;
+            border-radius: 20px;
+            display: inline-block;
+        }
+
+        .risk-bar-container {
+            height: 10px;
+            background-color: #e2e8f0;
+            border-radius: 5px;
+            margin: 20px 0;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .risk-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--success-color), var(--warning-color), var(--danger-color));
+            width: 0%;
+            transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        /* 刻度线 */
+        .risk-marker {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background-color: black;
+            z-index: 2;
+        }
+
+        .disclaimer {
+            margin-top: 30px;
+            font-size: 0.75rem;
+            color: #94a3b8;
+            text-align: center;
+            line-height: 1.5;
+            border-top: 1px solid #f1f5f9;
+            padding-top: 15px;
+        }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>NAFLD 风险预测模型</h1>
+    <div class="subtitle">基于 ALT + BMI 的临床列线图模型</div>
+
+    <!-- BMI 输入 -->
+    <div class="input-group">
+        <label for="bmi">BMI (身体质量指数)</label>
+        <div class="input-wrapper">
+            <input type="number" id="bmi" placeholder="例如: 24.5" step="0.1">
+            <span class="unit">kg/m²</span>
+        </div>
+    </div>
+
+    <!-- BMI 辅助计算器开关 -->
+    <div class="bmi-helper-toggle" onclick="toggleBmiHelper()">不知道 BMI? 点击计算</div>
+
+    <!-- BMI 辅助计算器 -->
+    <div class="bmi-calculator" id="bmiHelper">
+        <div class="grid-2">
+            <div class="input-group" style="margin-bottom: 10px;">
+                <label style="font-size: 0.9rem;">体重 (kg)</label>
+                <input type="number" id="weight" placeholder="kg" oninput="autoCalculateBMI()">
+            </div>
+            <div class="input-group" style="margin-bottom: 10px;">
+                <label style="font-size: 0.9rem;">身高 (cm)</label>
+                <input type="number" id="height" placeholder="cm" oninput="autoCalculateBMI()">
+            </div>
+        </div>
+    </div>
+
+    <!-- ALT 输入 -->
+    <div class="input-group">
+        <label for="alt">ALT (丙氨酸氨基转移酶)</label>
+        <div class="input-wrapper">
+            <input type="number" id="alt" placeholder="例如: 35" step="1">
+            <span class="unit">U/L</span>
+        </div>
+    </div>
+
+    <button class="calculate-btn" onclick="predictNAFLD()">计算患病概率</button>
+
+    <!-- 结果展示 -->
+    <div id="result-area">
+        <div style="font-size: 0.9rem; color: #64748b; margin-bottom: 5px;">预测患病概率</div>
+        <div class="risk-score" id="prob-text">0%</div>
+        <div id="risk-badge" class="risk-label">低风险</div>
+
+        <div class="risk-bar-container">
+            <div class="risk-bar-fill" id="risk-bar"></div>
+            <!-- 可以添加一个标记线，例如 50% 处 -->
+            <div class="risk-marker" style="left: 50%; height: 100%; opacity: 0.3;" title="50% 分界线"></div>
+        </div>
+        
+        <div style="font-size: 0.85rem; color: #64748b;">
+            该结果基于内部数据集及 NHANES 外部验证数据。<br>
+            AUC ≈ 0.81 | 校准度良好
+        </div>
+    </div>
+
+    <div class="disclaimer">
+        <strong>免责声明：</strong><br>
+        本工具仅供医学科研及辅助参考，不可作为单一诊断依据。<br>
+        高风险结果建议结合临床进行肝脏超声或病理检查。
+    </div>
+</div>
+
+<script>
+    // =========================================================================
+    // ⚙️ 模型系数配置区 (请在此处填入您 R 语言模型得出的系数)
+    // =========================================================================
+    // 提示：在 R 中运行 coef(fit.lrm.final) 获取以下数值
+    
+    // 下面是示例数值 (基于您提供的OR值估算)，请务必替换为您的真实值！！！
+    const INTERCEPT = -4.5216739;  // 截距 (Intercept)
+    const COEF_ALT  = 0.04265521;  // ALT 的系数
+    const COEF_BMI  = 0.13672773;  // BMI 的系数
+    // =========================================================================
+
+    function predictNAFLD() {
+        // 1. 获取输入
+        const bmi = parseFloat(document.getElementById('bmi').value);
+        const alt = parseFloat(document.getElementById('alt').value);
+
+        // 验证输入
+        if (isNaN(bmi) || isNaN(alt)) {
+            alert("请输入有效的 BMI 和 ALT 数值");
+            return;
+        }
+
+        // 2. 逻辑回归公式计算
+        // Logit (LP) = Intercept + (Beta_ALT * ALT) + (Beta_BMI * BMI)
+        const logit = INTERCEPT + (COEF_ALT * alt) + (COEF_BMI * bmi);
+
+        // 概率 P = 1 / (1 + exp(-Logit))
+        const probability = 1 / (1 + Math.exp(-logit));
+        const probPercent = (probability * 100).toFixed(1);
+
+        // 3. 更新 UI
+        const resultArea = document.getElementById('result-area');
+        const probText = document.getElementById('prob-text');
+        const riskBar = document.getElementById('risk-bar');
+        const riskBadge = document.getElementById('risk-badge');
+
+        resultArea.style.display = 'block';
+        probText.innerText = probPercent + "%";
+        
+        // 动画效果
+        setTimeout(() => {
+            riskBar.style.width = probPercent + "%";
+        }, 100);
+
+        // 4. 设置风险等级样式 (颜色阈值可根据您的 DCA 结果调整)
+        // 这里暂时设定：<30% 低风险, 30-70% 中风险, >70% 高风险
+        riskBadge.className = "risk-label"; // 重置类
+        if (probability < 0.3) {
+            riskBadge.style.backgroundColor = "#dcfce7";
+            riskBadge.style.color = "#166534";
+            riskBadge.innerText = "低风险";
+            probText.style.color = "#22c55e";
+        } else if (probability < 0.7) {
+            riskBadge.style.backgroundColor = "#fef3c7";
+            riskBadge.style.color = "#92400e";
+            riskBadge.innerText = "中等风险";
+            probText.style.color = "#f59e0b";
+        } else {
+            riskBadge.style.backgroundColor = "#fee2e2";
+            riskBadge.style.color = "#991b1b";
+            riskBadge.innerText = "高风险";
+            probText.style.color = "#ef4444";
+        }
+    }
+
+    // BMI 辅助计算器逻辑
+    function toggleBmiHelper() {
+        const helper = document.getElementById('bmiHelper');
+        helper.classList.toggle('show');
+    }
+
+    function autoCalculateBMI() {
+        const h = parseFloat(document.getElementById('height').value);
+        const w = parseFloat(document.getElementById('weight').value);
+        
+        if (h > 0 && w > 0) {
+            // 身高转米
+            const h_m = h / 100;
+            const bmiVal = w / (h_m * h_m);
+            document.getElementById('bmi').value = bmiVal.toFixed(1);
+        }
+    }
+</script>
+
+</body>
+</html>
